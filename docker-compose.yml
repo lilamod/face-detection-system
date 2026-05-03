@@ -1,0 +1,74 @@
+
+services:
+  # ── PostgreSQL ─────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: facetrack-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: facedetection
+      POSTGRES_USER: facedet
+      POSTGRES_PASSWORD: facedet          # override via .env in production
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U facedet -d facedetection"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - facetrack
+
+  # ── Backend API ────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: facetrack-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://facedet:facedet@db:5432/facedetection
+      SECRET_KEY: ${SECRET_KEY:-insecure-dev-key-change-in-prod}
+      ALLOWED_ORIGINS: '["http://localhost:80","http://localhost:3000","http://frontend:80"]'
+      DETECTION_CONFIDENCE: "0.5"
+      JPEG_QUALITY: "75"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks:
+      - facetrack
+
+  # ── Frontend ───────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: facetrack-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    networks:
+      - facetrack
+
+volumes:
+  pgdata:
+    name: facetrack-pgdata
+
+networks:
+  facetrack:
+    name: facetrack-net
+    driver: bridge

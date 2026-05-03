@@ -1,0 +1,26 @@
+# Web framework
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+
+# Async DB
+sqlalchemy[asyncio]==2.0.30
+asyncpg==0.29.0
+aiosqlite==0.20.0          # for tests only
+
+# Config
+pydantic-settings==2.2.1
+
+# Face detection (no OpenCV)
+mediapipe==0.10.14
+
+# Image I/O & drawing (replaces OpenCV for frame manipulation)
+Pillow==10.3.0
+numpy==1.26.4
+
+# Testing
+pytest==8.2.0
+pytest-asyncio==0.23.6
+httpx==0.27.0
+
+# Dev / linting (not installed in prod image)
+ruff==0.4.4
